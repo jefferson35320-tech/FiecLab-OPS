@@ -5,11 +5,14 @@ metadata:
 data:
   APP_ENV: "production"
   BACKEND_URL: "http://backend-service:8080"
-  # Antes: host.minikube.internal:3310 — agora o endpoint do RDS
-  DB_HOST: "${DB_HOST}"
-  DB_PORT: "${DB_PORT}"
   FRONTEND_OAUTH2_REDIRECT_URI: "${FRONTEND_OAUTH2_REDIRECT_URI}"
+  FRONTEND_REDIRECT_URI: "${FRONTEND_OAUTH2_REDIRECT_URI}"
   # Atrás do API Gateway (prefixo /fieclab, https): o Spring usa os cabeçalhos
   # enviados pela integração para montar URLs públicas corretas (Swagger etc.)
   SERVER_FORWARD_HEADERS_STRATEGY: "framework"
   SERVER_TOMCAT_REMOTEIP_PROTOCOL_HEADER: "X-Fieclab-Proto"
+  # S3 das imagens de produto (as chaves AWS ficam no Secret firebase-secret)
+  AWS_S3_BUCKET: "${AWS_S3_BUCKET}"
+  AWS_REGION: "${AWS_REGION}"
+  # A URI do MongoDB NÃO fica aqui (tem senha): vai no Secret firebase-secret
+  # (SPRING_MONGODB_URI), a partir de mongodb_uri no terraform.tfvars

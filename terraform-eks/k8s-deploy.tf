@@ -25,8 +25,9 @@ resource "local_sensitive_file" "deploy_secrets" {
   filename        = "${path.module}/.deploy-secrets.env"
   file_permission = "0600"
   content         = <<-EOT
-    DB_USER_B64=${base64encode(var.db_username)}
-    DB_PASSWORD_B64=${base64encode(random_password.db.result)}
+    MONGODB_URI_B64=${base64encode(var.mongodb_uri)}
+    AWS_ACCESS_KEY_ID_B64=${base64encode(var.aws_access_key_id)}
+    AWS_SECRET_ACCESS_KEY_B64=${base64encode(var.aws_secret_access_key)}
     GOOGLE_CLIENT_ID_B64=${var.google_client_id != "" ? base64encode(var.google_client_id) : ""}
     GOOGLE_CLIENT_SECRET_B64=${var.google_client_secret != "" ? base64encode(var.google_client_secret) : ""}
     JWT_SECRET_B64=${var.jwt_secret != "" ? base64encode(var.jwt_secret) : ""}
@@ -97,7 +98,7 @@ resource "null_resource" "k8s_frontend_deploy" {
   }
 }
 
-# 4. Backend (após RDS, metrics-server e frontend)
+# 4. Backend (após metrics-server e frontend; banco = MongoDB Atlas)
 resource "null_resource" "k8s_backend_deploy" {
   triggers = {
     common_script   = filemd5("${path.module}/scripts/common.sh")
@@ -106,7 +107,7 @@ resource "null_resource" "k8s_backend_deploy" {
     secret          = filemd5("${path.module}/scripts/k8s/backend/secret.yaml")
     manifest        = filemd5("${path.module}/scripts/k8s/backend/deployment.yaml")
     image           = var.backend_image
-    db_host         = aws_db_instance.mysql.address
+    s3_bucket       = var.s3_bucket
     secrets_hash    = local_sensitive_file.deploy_secrets.content_sha256
     firebase_hash   = local.firebase_file_hash
     oauth2_redirect = local.frontend_oauth2_redirect_uri
@@ -118,8 +119,6 @@ resource "null_resource" "k8s_backend_deploy" {
   depends_on = [
     null_resource.k8s_frontend_deploy,
     helm_release.metrics_server,
-    aws_vpc_security_group_ingress_rule.rds_from_nodes,
-    aws_vpc_security_group_ingress_rule.rds_from_cluster,
     aws_apigatewayv2_route.backend_fieclab,
     aws_apigatewayv2_route.backend_proxy,
   ]
@@ -129,8 +128,7 @@ resource "null_resource" "k8s_backend_deploy" {
     working_dir = path.module
     environment = merge(local.k8s_env, {
       BACKEND_IMAGE                = var.backend_image
-      DB_HOST                      = aws_db_instance.mysql.address
-      DB_PORT                      = tostring(aws_db_instance.mysql.port)
+      AWS_S3_BUCKET                = var.s3_bucket
       SECRETS_FILE                 = basename(local_sensitive_file.deploy_secrets.filename)
       FIREBASE_CREDENTIALS_FILE    = var.firebase_credentials_file
       FRONTEND_OAUTH2_REDIRECT_URI = local.frontend_oauth2_redirect_uri

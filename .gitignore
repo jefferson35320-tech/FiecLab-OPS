@@ -1,11 +1,48 @@
-terraform/.terraform
-terraform/.terraform.lock.hcl
-terraform-eks/.terraform
-terraform-eks/.terraform.lock.hcl
-terraform-eks/.kube
-**/*.tfstate
-**/*.tfstate.backup
-**/*.json
-**/*.out
-**/*.tfvars
+# ==================================================
+# NUNCA COMMITAR — arquivos com senhas, chaves e tokens
+# ==================================================
 
+# Variáveis do Terraform (senha do Mongo, chaves AWS, Google OAuth, Firebase)
+# O terraform.tfvars.example continua versionado (não termina em .tfvars)
+**/*.tfvars
+**/*.auto.tfvars.json
+
+# Segredos gerados pelo Terraform para os scripts de deploy
+**/.deploy-secrets.env
+**/*.env
+
+# Credenciais do Firebase (serviceAccountKey.json) e qualquer outro JSON local
+**/serviceAccountKey*.json
+**/*.json
+
+# Kubeconfig gerado pelos scripts (token de acesso ao cluster)
+**/.kube/
+
+# Chaves e certificados
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# ==================================================
+# ESTADO E ARTEFATOS DO TERRAFORM
+# (o state guarda segredos em texto puro)
+# ==================================================
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.out
+**/*.tfplan
+**/crash.log
+**/crash.*.log
+**/override.tf
+**/override.tf.json
+**/*_override.tf
+**/*_override.tf.json
+
+# Logs de execução (podem conter saída de comandos com segredos)
+**/*.log
+
+# Lock files (mantidos como estavam no projeto)
+terraform/.terraform.lock.hcl
+terraform-eks/.terraform.lock.hcl

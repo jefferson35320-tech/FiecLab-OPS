@@ -2,19 +2,18 @@
 # --------------------------------------------------
 # DEPLOY DO BACKEND
 # Variáveis extras (passadas pelo Terraform):
-#   BACKEND_IMAGE, DB_HOST, DB_PORT, SECRETS_FILE, FIREBASE_CREDENTIALS_FILE,
+#   BACKEND_IMAGE, SECRETS_FILE, FIREBASE_CREDENTIALS_FILE,
 #   BACKEND_NODE_PORT, API_GATEWAY_URL, FRONTEND_OAUTH2_REDIRECT_URI (opcional)
 # --------------------------------------------------
 source "$(dirname "$0")/common.sh"
 
 : "${BACKEND_IMAGE:?BACKEND_IMAGE não definido}"
-: "${DB_HOST:?DB_HOST não definido}"
-: "${DB_PORT:=3306}"
 : "${SECRETS_FILE:=.deploy-secrets.env}"
 : "${FIREBASE_CREDENTIALS_FILE:=serviceAccountKey.json}"
 : "${BACKEND_NODE_PORT:=30808}"
 : "${API_GATEWAY_URL:?API_GATEWAY_URL não definido}"
-export BACKEND_IMAGE DB_HOST DB_PORT BACKEND_NODE_PORT
+: "${AWS_S3_BUCKET:?AWS_S3_BUCKET não definido (s3_bucket no terraform.tfvars)}"
+export BACKEND_IMAGE BACKEND_NODE_PORT AWS_S3_BUCKET
 
 setup_kubeconfig
 
@@ -29,23 +28,33 @@ fi
 echo "🔐 Convertendo credenciais do Firebase para Base64..."
 export FIREBASE_CREDENTIALS_BASE64=$(base64 -w 0 "${FIREBASE_CREDENTIALS_FILE}")
 
-# Senha do RDS e segredos opcionais, já em base64, gerados pelo Terraform
+# URI do MongoDB e segredos opcionais, já em base64, gerados pelo Terraform
 set -a
 source "${SECRETS_FILE}"
 set +a
+
+if [ -z "${MONGODB_URI_B64:-}" ]; then
+  echo "❌ Erro: mongodb_uri não definido no terraform.tfvars (sem ele o backend tenta localhost:27017)."
+  exit 1
+fi
+
+if [ -z "${AWS_ACCESS_KEY_ID_B64:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY_B64:-}" ]; then
+  echo "❌ Erro: aws_access_key_id / aws_secret_access_key não definidos no terraform.tfvars (o S3 do backend precisa deles)."
+  exit 1
+fi
 
 # --------------------------------------------------
 # REDIRECT DO OAUTH2 (o Terraform já calcula: frontend no API Gateway)
 # --------------------------------------------------
 : "${FRONTEND_OAUTH2_REDIRECT_URI:?FRONTEND_OAUTH2_REDIRECT_URI não definido}"
 export FRONTEND_OAUTH2_REDIRECT_URI
-echo "📌 Banco: ${DB_HOST}:${DB_PORT} | OAuth2 redirect: ${FRONTEND_OAUTH2_REDIRECT_URI}"
+echo "📌 Banco: MongoDB (mongodb_uri) | OAuth2 redirect: ${FRONTEND_OAUTH2_REDIRECT_URI}"
 
 # --------------------------------------------------
 # RENDERIZA OS MANIFESTOS
 # --------------------------------------------------
-CONFIG_YAML=$(envsubst '${DB_HOST} ${DB_PORT} ${FRONTEND_OAUTH2_REDIRECT_URI}' < scripts/k8s/backend/configmap.yaml)
-SECRET_YAML=$(envsubst '${FIREBASE_CREDENTIALS_BASE64} ${DB_USER_B64} ${DB_PASSWORD_B64}' < scripts/k8s/backend/secret.yaml)
+CONFIG_YAML=$(envsubst '${FRONTEND_OAUTH2_REDIRECT_URI} ${AWS_S3_BUCKET} ${AWS_REGION}' < scripts/k8s/backend/configmap.yaml)
+SECRET_YAML=$(envsubst '${FIREBASE_CREDENTIALS_BASE64} ${MONGODB_URI_B64} ${AWS_ACCESS_KEY_ID_B64} ${AWS_SECRET_ACCESS_KEY_B64}' < scripts/k8s/backend/secret.yaml)
 
 # Secret opcional: só inclui as chaves que foram informadas
 OPTIONAL_ARGS=()

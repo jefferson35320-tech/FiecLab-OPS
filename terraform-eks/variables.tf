@@ -68,36 +68,38 @@ variable "node_max_size" {
 }
 
 # --------------------------------------------------
-# BANCO DE DADOS (RDS MySQL — substitui host.minikube.internal:3310)
+# BANCO DE DADOS (MongoDB Atlas — substitui o RDS MySQL)
 # --------------------------------------------------
-variable "db_instance_class" {
+variable "mongodb_uri" {
   type        = string
-  description = "Classe da instância RDS"
-  default     = "db.t4g.micro"
+  description = "String de conexão do MongoDB (ex: mongodb+srv://usuario:senha@cluster.xxxx.mongodb.net/fieclab). Informe no terraform.tfvars"
+  sensitive   = true
+
+  validation {
+    condition     = startswith(var.mongodb_uri, "mongodb://") || startswith(var.mongodb_uri, "mongodb+srv://")
+    error_message = "mongodb_uri precisa começar com mongodb:// ou mongodb+srv://."
+  }
 }
 
-variable "db_engine_version" {
+# --------------------------------------------------
+# S3 (imagens de produto — S3StorageService do backend)
+# --------------------------------------------------
+variable "s3_bucket" {
   type        = string
-  description = "Versão do MySQL no RDS"
-  default     = "8.4"
+  description = "Bucket S3 usado pelo backend (AWS_S3_BUCKET)"
+  default     = "fiec-tcc-fieclab"
 }
 
-variable "db_allocated_storage" {
-  type        = number
-  description = "Armazenamento do RDS em GB"
-  default     = 20
+variable "aws_access_key_id" {
+  type        = string
+  description = "Access key do usuário IAM que o backend usa no S3 (AWS_ACCESS_KEY_ID)"
+  sensitive   = true
 }
 
-variable "db_name" {
+variable "aws_secret_access_key" {
   type        = string
-  description = "Nome do schema (o mesmo usado na URL JDBC do backend)"
-  default     = "fiecLab"
-}
-
-variable "db_username" {
-  type        = string
-  description = "Usuário master do MySQL"
-  default     = "fieclab"
+  description = "Secret key do usuário IAM que o backend usa no S3 (AWS_SECRET_ACCESS_KEY)"
+  sensitive   = true
 }
 
 # --------------------------------------------------
